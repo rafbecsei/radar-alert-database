@@ -1,0 +1,11 @@
+{
+  "database_version": 1,
+  "last_update": "2026-12-02",
+  "regions": {
+    "BR/SP": {
+      "version": 1,
+      "radars_count": 879,
+      "file": "BR/SP/radars.json"
+    }
+  }
+}
