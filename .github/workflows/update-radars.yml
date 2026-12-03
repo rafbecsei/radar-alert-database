@@ -36,35 +36,75 @@ jobs:
       - name: Baixar dados oficiais da CET
         run: python scripts/download_cet_data.py
 
+      - name: Salvar base anterior
+        run: |
+            if git cat-file -e HEAD:data/BR/SP/radars.json 2>/dev/null; then
+                git show HEAD:data/BR/SP/radars.json > /tmp/radars_previous.json
+            else
+                echo '{"radars":[]}' > /tmp/radars_previous.json
+            fi
+
       - name: Gerar base de radares
         run: python scripts/build_radars.py
 
       - name: Validar base de radares
         run: python scripts/validate_radars.py
 
+      
       - name: Atualizar versao da base
         run: |
           python - <<'PY'
           import json
           from pathlib import Path
-          from datetime import datetime, timezone
 
-          root = Path("data")
-          version_file = root / "version.json"
-          radar_file = root / "BR" / "SP" / "radars.json"
+          version_file = Path("data/version.json")
+          radar_file = Path("data/BR/SP/radars.json")
+          previous_file = Path("/tmp/radars_previous.json")
 
-          data = json.loads(version_file.read_text(encoding="utf-8"))
-          radars = json.loads(radar_file.read_text(encoding="utf-8"))
+          # Carrega a base anterior e a nova
+          previous = json.loads(
+              previous_file.read_text(encoding="utf-8")
+          )
 
-          region = data["regions"]["BR/SP"]
+          current = json.loads(
+              radar_file.read_text(encoding="utf-8")
+          )
 
-          region["radars_count"] = radars["radars_count"]
+          version_data = json.loads(
+              version_file.read_text(encoding="utf-8")
+          )
+
+          # Compara somente os registros dos radares
+          changed = previous.get("radars", []) != current.get("radars", [])
+
+          region = version_data["regions"]["BR/SP"]
+
+          # Atualiza os metadados da regiao
+          region["radars_count"] = current["radars_count"]
           region["file"] = "BR/SP/radars.json"
 
-          data["last_update"] = radars["source"]["snapshot_date"]
+          if changed:
+              version_data["database_version"] += 1
+              region["version"] += 1
+
+              version_data["last_update"] = (
+                  current["source"]["snapshot_date"]
+              )
+
+              print("BASE ALTERADA!")
+              print(f"Nova versao geral: {version_data['database_version']}")
+              print(f"Nova versao regional: {region['version']}")
+
+          else:
+              print("Nenhuma alteracao nos radares.")
+              print(f"Versao mantida: {version_data['database_version']}")
 
           version_file.write_text(
-              json.dumps(data, ensure_ascii=False, indent=2) + "\n",
+              json.dumps(
+                  version_data,
+                  ensure_ascii=False,
+                  indent=2
+              ) + "\n",
               encoding="utf-8"
           )
           PY
