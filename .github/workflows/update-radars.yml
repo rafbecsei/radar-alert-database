@@ -55,34 +55,42 @@ jobs:
         run: |
           python - <<'PY'
           import json
+          import hashlib
           from pathlib import Path
+          from datetime import datetime, timezone
 
           version_file = Path("data/version.json")
           radar_file = Path("data/BR/SP/radars.json")
           previous_file = Path("/tmp/radars_previous.json")
 
-          # Carrega a base anterior e a nova
+          # Carrega a base anterior
           previous = json.loads(
               previous_file.read_text(encoding="utf-8")
           )
 
+          # Carrega a nova base
           current = json.loads(
               radar_file.read_text(encoding="utf-8")
           )
 
+          # Carrega o controle de versoes
           version_data = json.loads(
               version_file.read_text(encoding="utf-8")
           )
 
-          # Compara somente os registros dos radares
-          changed = previous.get("radars", []) != current.get("radars", [])
-
           region = version_data["regions"]["BR/SP"]
 
-          # Atualiza os metadados da regiao
+          # Compara somente os registros dos radares
+          changed = (
+              previous.get("radars", [])
+              != current.get("radars", [])
+          )
+
+          # Atualiza metadados
           region["radars_count"] = current["radars_count"]
           region["file"] = "BR/SP/radars.json"
 
+          # Incrementa versoes somente se houver alteracao
           if changed:
               version_data["database_version"] += 1
               region["version"] += 1
@@ -92,13 +100,34 @@ jobs:
               )
 
               print("BASE ALTERADA!")
-              print(f"Nova versao geral: {version_data['database_version']}")
-              print(f"Nova versao regional: {region['version']}")
+              print(
+                  f"Nova versao geral: "
+                  f"{version_data['database_version']}"
+              )
+              print(
+                  f"Nova versao regional: {region['version']}"
+              )
 
           else:
               print("Nenhuma alteracao nos radares.")
-              print(f"Versao mantida: {version_data['database_version']}")
+              print(
+                  f"Versao mantida: "
+                  f"{version_data['database_version']}"
+              )
 
+          # Calcula SHA-256 do arquivo JSON
+          sha256 = hashlib.sha256(
+              radar_file.read_bytes()
+          ).hexdigest()
+
+          region["sha256"] = sha256
+
+          # Registra a data da ultima verificacao
+          version_data["last_checked"] = (
+              datetime.now(timezone.utc).date().isoformat()
+          )
+
+          # Salva o version.json
           version_file.write_text(
               json.dumps(
                   version_data,
@@ -107,8 +136,11 @@ jobs:
               ) + "\n",
               encoding="utf-8"
           )
-          PY
 
+          print(f"SHA-256: {sha256}")
+          print("Arquivo version.json atualizado.")
+          PY
+      
       - name: Publicar alteracoes
         run: |
           git config user.name "github-actions[bot]"
