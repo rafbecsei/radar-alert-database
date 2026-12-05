@@ -5,7 +5,9 @@
     "BR/SP": {
       "version": 1,
       "radars_count": 879,
-      "file": "BR/SP/radars.json"
+      "file": "BR/SP/radars.json",
+      "sha256": "4a5bd6b70ff9c9b4030e52fe741ec9afcc0a8da36736060093cf6c82f9b16c80"
     }
-  }
+  },
+  "last_checked": "2026-12-03"
 }
